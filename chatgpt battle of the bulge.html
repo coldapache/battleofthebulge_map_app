@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Battle of the Bulge — Tactical Timeline Map</title>
+
+<!-- Leaflet (API-key free) -->
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+  crossorigin=""
+/>
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+></script>
+
+<!-- Icons: feather for tiny checkmark -->
+<script src="https://unpkg.com/feather-icons@4.29.2/dist/feather.min.js"></script>
+
+<style>
+  :root{
+    --panel-bg: rgba(18,20,28,0.82);
+    --panel-border: rgba(255,255,255,0.08);
+    --text: #e9eef7;
+    --muted: #aab3c5;
+    --accent: #7aa8ff;
+    --ally: #2f6fff;
+    --axis: #6b748a;
+    --german: #e74a4a;
+    --german-dark: #a62e2e;
+    --ally-dark: #1f3b9a;
+  }
+  html, body, #map { height: 100%; margin: 0; background: #0f1219; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; color: var(--text); }
+  /* Subtle “tactical night mode” on tiles while preserving terrain readability */
+  .leaflet-tile-pane { filter: brightness(0.82) contrast(1.1) saturate(0.85); }
+
+  /* Overlays */
+  .hud {
+    position: absolute; z-index: 1000; backdrop-filter: blur(6px);
+    background: var(--panel-bg); border: 1px solid var(--panel-border);
+    border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  #infoPanel { top: 14px; left: 14px; max-width: 440px; padding: 14px 16px; }
+  #legendPanel { top: 210px; left: 14px; padding: 12px 14px; }
+  #controlsPanel {
+    left: 50%; transform: translateX(-50%);
+    bottom: 16px; padding: 12px 16px; width: min(900px, 94vw);
+  }
+
+  h1 { font-size: 18px; margin: 0 0 6px 0; letter-spacing: 0.2px; }
+  .date { font-weight: 600; color: #fff; margin-top: 2px; }
+  .desc { margin: 8px 0 0 0; color: var(--muted); line-height: 1.35; }
+
+  /* Legend */
+  .legend-row { display: grid; grid-template-columns: 22px auto; gap: 10px; align-items: center; margin: 6px 0; }
+  .key-arrow { width: 18px; height: 12px; clip-path: polygon(0% 0%, 70% 0%, 70% 0%, 70% 0%, 100% 50%, 70% 100%, 70% 100%, 0% 100%); }
+  .key-german { background: linear-gradient(90deg, var(--german-dark), var(--german)); border: 1px solid #8a1e1e; }
+  .key-ally { background: linear-gradient(90deg, var(--ally-dark), var(--ally)); border: 1px solid #1b2b79; }
+  .key-unit { width: 18px; height: 18px; border-radius: 2px; border: 2px solid #1e54ff; display: grid; place-items: center; color:#1e54ff; font-weight: 900; font-size: 11px; }
+  .key-unit.german { border-color: #111; color:#111; background: #e0e0e0; }
+  .legend-cap { color: var(--muted); font-size: 12px; }
+
+  /* Controls */
+  .controls { display: grid; gap: 10px; }
+  .controls-top{ display:flex; align-items:center; gap:10px; }
+  button.ctrl {
+    border: 1px solid var(--panel-border); background:#111522; color: #eaf0ff;
+    padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    font-weight: 600; letter-spacing: 0.2px; transition: transform 0.06s ease, background 0.2s ease;
+  }
+  button.ctrl:hover{ background:#131a2c; }
+  button.ctrl:active{ transform: translateY(1px) scale(0.99); }
+  #sliderWrap { display: grid; gap: 6px; }
+  #phaseSlider { width: 100%; }
+  .ticks { display: flex; justify-content: space-between; color: var(--axis); font-size: 12px; }
+  .ticks span{ transform: translateX(-50%); min-width: 60px; text-align:center; }
+
+  /* Unit labels under icons */
+  .unit-label {
+    margin-top: 4px; padding: 2px 6px; font-size: 12px; color:#f0f3ff;
+    background: rgba(10,12,18,0.78); border:1px solid rgba(255,255,255,0.08); border-radius: 6px;
+    white-space: nowrap;
+  }
+  .unit-label.allied{ border-color: rgba(70,120,255,0.4); }
+  .unit-label.german{ border-color: rgba(0,0,0,0.5); color:#f7d7d7; }
+
+  /* Subtle fade for newly-added vectors */
+  .fade-in { animation: fade 600ms ease-out forwards; opacity: 0; }
+  @keyframes fade { to { opacity: 1; } }
+
+  /* Small helper chip in info panel */
+  .phase-chip {
+    display:inline-flex; align-items:center; gap:8px; padding:4px 8px;
+    border-radius:999px; border: 1px solid var(--panel-border); background:#121522; color:#c7d3f5; font-size:12px;
+  }
+  .phase-dot { width:8px; height:8px; border-radius:50%; background:#6aa8ff; box-shadow:0 0 8px #6aa8ff88; }
+  .leaflet-control-attribution{ background: rgba(18,20,28,0.7); color:#93a1b7; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<!-- Information Panel -->
+<div id="infoPanel" class="hud">
+  <h1>Battle of the Bulge</h1>
+  <div class="phase-chip"><span class="phase-dot"></span><span id="dateLabel">Dec 16–17, 1944</span></div>
+  <p id="phaseDesc" class="desc">
+    Before dawn on 16 December, German forces smash into a quiet sector of the Ardennes. Multiple armored thrusts rupture thin U.S. lines, driving west into Belgium and Luxembourg.
+  </p>
+</div>
+
+<!-- Legend Panel -->
+<div id="legendPanel" class="hud">
+  <div class="legend-row">
+    <div class="key-arrow key-german"></div>
+    <div class="legend-cap">German offensive thrust</div>
+  </div>
+  <div class="legend-row">
+    <div class="key-arrow key-ally"></div>
+    <div class="legend-cap">Allied counter-attack</div>
+  </div>
+  <div class="legend-row">
+    <div class="key-unit">X</div>
+    <div class="legend-cap">Infantry unit (Allied in blue)</div>
+  </div>
+  <div class="legend-row">
+    <div class="key-unit german">◯</div>
+    <div class="legend-cap">Armor unit (German in black/grey)</div>
+  </div>
+  <div class="legend-row">
+    <div class="key-unit">HQ</div>
+    <div class="legend-cap">Headquarters</div>
+  </div>
+</div>
+
+<!-- Controls Panel -->
+<div id="controlsPanel" class="hud">
+  <div class="controls">
+    <div class="controls-top">
+      <button id="playPause" class="ctrl" aria-label="Play">▶ Play</button>
+      <button id="resetBtn" class="ctrl" aria-label="Reset">⟲ Reset</button>
+    </div>
+    <div id="sliderWrap">
+      <input type="range" min="0" max="5" step="1" value="0" id="phaseSlider" aria-label="Timeline slider"/>
+      <div class="ticks">
+        <span>Dec 16</span>
+        <span>Dec 18</span>
+        <span>Dec 21</span>
+        <span>Dec 25</span>
+        <span>Jan 3</span>
+        <span>Jan 9–25</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  /**************
+   * BASE MAP
+   **************/
+  const map = L.map('map', {
+    zoomControl: false,
+    minZoom: 6,
+    maxZoom: 13,
+    preferCanvas: true,
+  });
+
+  // OpenTopoMap (no API key). Terrain + contours; attribution is required.
+  const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17,
+    attribution: '&copy; <a href="https://www.opentopomap.org/">OpenTopoMap</a>, &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors'
+  }).addTo(map);
+
+  L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
+
+  // Initial view (Ardennes)
+  map.setView([50.05, 5.8], 8);
+
+  // Simple helper: style presets
+  const redFill = { color: '#7e1d1d', weight: 1.25, fillColor: '#e74a4a', fillOpacity: 0.38, pane: 'overlayPane' };
+  const blueFill = { color: '#1b2b79', weight: 1.25, fillColor: '#2f6fff', fillOpacity: 0.36, pane: 'overlayPane' };
+  const staticRed = { color: '#7e1d1d', weight: 1.2, dashArray:'5,6', fillColor: '#e74a4a', fillOpacity: 0.18 };
+  const encircleStyle = { color: '#b83232', weight: 2.5, fillColor:'#ff5555', fillOpacity:0.10, dashArray:'8,8' };
+
+  /***********************
+   * ARROW GEOMETRY HELPERS
+   ***********************/
+  // Convert approximate meters to degrees for small areas (crude but OK at this latitude)
+  function metersToDeg(lat, dx, dy){
+    const mPerDegLat = 110540; // average
+    const mPerDegLng = 111320 * Math.cos(lat * Math.PI/180);
+    return [dy / mPerDegLat, dx / mPerDegLng];
+  }
+
+  // Build a tapered arrow polygon from tail (A) to head (B).
+  // wTail, wHead, headLen in meters.
+  function arrowPolygon(A, B, wTail=14000, wHead=5000, headLen=15000) {
+    // Work in "meters-ish" using degree scaling.
+    const latA=A[0], lngA=A[1], latB=B[0], lngB=B[1];
+    const meanLat = (latA+latB)/2;
+
+    const dx = (lngB - lngA) * 111320 * Math.cos(meanLat*Math.PI/180);
+    const dy = (latB - latA) * 110540;
+    const len = Math.hypot(dx,dy) || 1;
+    const ux = dx/len, uy = dy/len; // unit direction
+    const px = -uy, py = ux;        // unit perpendicular
+
+    // Tail width half
+    const t = wTail/2, h = wHead/2;
+
+    // Points (in meters, relative to A)
+    const tailLeft  = [ -px*t, -py*t ];
+    const tailRight = [  px*t,  py*t ];
+    const neckDist  = Math.max(len - headLen, len*0.6); // ensure some head
+    const neckLeft  = [ ux*neckDist - px*h, uy*neckDist - py*h ];
+    const neckRight = [ ux*neckDist + px*h, uy*neckDist + py*h ];
+    const headPoint = [ ux*len, uy*len ];
+
+    // Convert back to degrees
+    function toLatLng(mX, mY) {
+      const [dLat, dLng] = metersToDeg(meanLat, mX, mY); // dx, dy
+      return [ latA + dLat, lngA + dLng ];
+    }
+    const pts = [
+      toLatLng(tailLeft[0], tailLeft[1]),
+      toLatLng(neckLeft[0], neckLeft[1]),
+      toLatLng(headPoint[0], headPoint[1]),
+      toLatLng(neckRight[0], neckRight[1]),
+      toLatLng(tailRight[0], tailRight[1]),
+    ];
+    return L.polygon(pts);
+  }
+
+  /***********************
+   * NATO-LIKE UNIT ICONS
+   ***********************/
+  function natoIcon({ side='allied', type='inf', label='Unit', scale=1, anchorY=36 } = {}) {
+    const border = (side === 'allied') ? '#2f6fff' : '#111';
+    const fill   = (side === 'allied') ? '#0f1330' : '#e8e8ea';
+    const fg     = (side === 'allied') ? '#a7c0ff' : '#222';
+    let inner = '';
+
+    if (type === 'inf') {
+      // Infantry “X”
+      inner = `<line x1="8" y1="8" x2="24" y2="24" stroke="${fg}" stroke-width="3"/>
+               <line x1="24" y1="8" x2="8" y2="24" stroke="${fg}" stroke-width="3"/>`;
+    } else if (type === 'armor') {
+      inner = `<ellipse cx="16" cy="16" rx="9" ry="6" fill="none" stroke="${fg}" stroke-width="3"/>`;
+    } else if (type === 'hq') {
+      inner = `<text x="16" y="20" text-anchor="middle" font-family="ui-sans-serif,Arial" font-size="12" fill="${fg}" font-weight="700">HQ</text>`;
+    }
+
+    const svg = `
+    <svg width="36" height="36" viewBox="0 0 32 32" style="display:block; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));">
+      <rect x="2" y="2" width="28" height="20" rx="3" ry="3" fill="${fill}" stroke="${border}" stroke-width="3"/>
+      ${inner}
+    </svg>`;
+
+    const html = `
+      <div style="display:flex; flex-direction:column; align-items:center; transform: scale(${scale});">
+        ${svg}
+        <div class="unit-label ${side}">${label}</div>
+      </div>`;
+    return L.divIcon({ html, className:'', iconAnchor: [18, anchorY] });
+  }
+
+  /***********************
+   * IMPORTANT LOCATIONS (approx coords)
+   ***********************/
+  const LOC = {
+    Bastogne:      [50.00, 5.72],
+    StVith:        [50.28, 6.13],
+    LosheimGap:    [50.38, 6.28],
+    LaGleize:      [50.42, 5.86],
+    Houffalize:    [50.13, 5.79],
+    Wiltz:         [49.97, 5.94],
+    Neufchateau:   [49.84, 5.44],
+    Arlon:         [49.68, 5.81],
+    Werbomont:     [50.43, 5.58],
+    Huy:           [50.52, 5.24],
+    Liege:         [50.63, 5.57],
+    SchneeEifel:   [50.35, 6.22],
+  };
+
+  /***********************
+   * PREPARE ARROWS (as Leaflet polygons)
+   ***********************/
+  // Phase 1 German three thrusts
+  const g_north_p1  = arrowPolygon(LOC.LosheimGap, [50.40, 5.92], 22000, 9000, 17000).setStyle(redFill);
+  const g_center_p1 = arrowPolygon([50.20,6.42], LOC.StVith, 22000, 9000, 15000).setStyle(redFill); // from Prüm area
+  const g_south_p1  = arrowPolygon([49.85,6.25], LOC.Bastogne, 24000, 10000, 17000).setStyle(redFill); // from Diekirch/Ettelbruck corridor
+
+  // Phase 2: KG Peiper spearhead – long & narrow toward La Gleize
+  const g_north_p2  = arrowPolygon(LOC.LosheimGap, LOC.LaGleize, 14000, 4500, 20000).setStyle({ ...redFill, fillOpacity: 0.44 });
+
+  // Phase 3: encirclement visual (a siege ring around Bastogne)
+  const bastogne_ring = L.circle(LOC.Bastogne, { radius: 17000, ...encircleStyle });
+
+  // Phase 4: Patton from south (Third Army)
+  const a_south_p4 = arrowPolygon(LOC.Arlon, LOC.Bastogne, 20000, 8000, 14000).setStyle(blueFill);
+
+  // Phase 5: Northern pincer from First Army
+  const a_north_p5 = arrowPolygon(LOC.Werbomont, [50.18, 5.85], 20000, 8000, 14000).setStyle(blueFill);
+
+  // Phase 6: Arrows squeeze inward (extended heads overlapping)
+  const a_south_p6 = arrowPolygon(LOC.Arlon, [50.12, 5.78], 22000, 9000, 16000).setStyle({ ...blueFill, fillOpacity: 0.42 });
+  const a_north_p6 = arrowPolygon(LOC.Werbomont, [50.12, 5.78], 22000, 9000, 16000).setStyle({ ...blueFill, fillOpacity: 0.42 });
+
+  // A faint “static” red area lingering to be erased
+  const red_static_bulge = L.polygon([
+    [50.42,5.98],[50.38,5.88],[50.30,5.84],[50.22,5.82],[50.15,5.83],
+    [50.07,5.87],[49.99,5.95],[49.96,6.06],[50.02,6.18],[50.14,6.23],
+    [50.25,6.20],[50.34,6.12],[50.40,6.06]
+  ]).setStyle(staticRed);
+
+  /***********************
+   * UNIT MARKERS
+   ***********************/
+  // Impacted U.S. divisions (Phase 1)
+  const unit_106th = L.marker(LOC.SchneeEifel, {
+    icon: natoIcon({ side:'allied', type:'inf', label:'106th Infantry Division', scale: 1 })
+  });
+  const unit_28th  = L.marker(LOC.Wiltz, {
+    icon: natoIcon({ side:'allied', type:'inf', label:'28th Infantry Division', scale: 1 })
+  });
+
+  // KG Peiper (German armor)
+  const unit_peiper = L.marker([50.39, 6.05], {
+    icon: natoIcon({ side:'german', type:'armor', label:'KG Peiper', scale: 1 })
+  });
+
+  // 101st Airborne (moves to Bastogne during Phase 2)
+  const unit_101st = L.marker(LOC.Neufchateau, {
+    icon: natoIcon({ side:'allied', type:'inf', label:'101st Airborne (En route)', scale: 1 })
+  });
+
+  // Third Army HQ (Patton) appears Phase 4
+  const hq_patton = L.marker([49.70,5.85], {
+    icon: natoIcon({ side:'allied', type:'hq', label:"Third Army HQ (Patton)", scale: 1 })
+  });
+
+  // “Front line restored” marker (Phase 6)
+  const restoredIcon = L.divIcon({
+    className:'',
+    html: `<div style="display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:10px; background:rgba(10,18,28,0.9); border:1px solid rgba(255,255,255,0.08); color:#cfe4ff;">
+            <span id="checkIcon" style="display:inline-block; width:18px; height:18px;"></span>
+            <strong>Front Line Restored</strong>
+          </div>`
+  });
+  const restored_marker = L.marker([50.12,5.78], { icon: restoredIcon });
+
+  // Render check icon (feather)
+  setTimeout(()=>{ const n = document.getElementById('checkIcon'); if(n){ n.innerHTML = feather.icons['check-circle'].toSvg({stroke:'#72d97f'}); } }, 0);
+
+  /***********************
+   * PHASES (timeline)
+   ***********************/
+  const dateLabel = document.getElementById('dateLabel');
+  const phaseDesc = document.getElementById('phaseDesc');
+
+  const phases = [
+    { // 0
+      date: "Dec 16–17, 1944",
+      center: [50.12, 5.98], zoom: 8,
+      desc: "Before dawn on 16 December, German forces smash into a quiet sector of the Ardennes. Three armored thrusts rupture thin U.S. lines—the northern toward the Amblève valley, the central toward St. Vith, and the southern toward Bastogne. The 106th and 28th Infantry Divisions are heavily struck.",
+      add: [g_north_p1, g_center_p1, g_south_p1, unit_106th, unit_28th, unit_peiper, red_static_bulge],
+      remove: [g_north_p2, bastogne_ring, a_south_p4, a_north_p5, a_south_p6, a_north_p6, unit_101st, hq_patton, restored_marker],
+      onEnter: () => {
+        // Ensure 101st starts off-map (or to the south-west staging)
+        unit_101st.setLatLng(LOC.Neufchateau);
+        unit_101st.setIcon(natoIcon({ side:'allied', type:'inf', label:'101st Airborne (En route)', scale:1 }));
+      }
+    },
+    { // 1
+      date: "Dec 18–20, 1944",
+      center: [50.30, 5.90], zoom: 8,
+      desc: "Kampfgruppe Peiper breaks through in the north, forming a long, narrow spearhead driving toward the Meuse near La Gleize. The central thrust presses St. Vith. The 101st Airborne is rushed toward Bastogne to block the southern axis.",
+      add: [g_north_p2, g_center_p1, g_south_p1, unit_peiper, unit_101st, red_static_bulge],
+      remove: [g_north_p1, bastogne_ring, a_south_p4, a_north_p5, a_south_p6, a_north_p6, hq_patton, restored_marker],
+      onEnter: () => animateMarkerMove(unit_101st, LOC.Neufchateau, LOC.Bastogne, 2200, '101st Airborne (Moving to Bastogne)')
+    },
+    { // 2
+      date: "Dec 21–24, 1944",
+      center: [50.01, 5.75], zoom: 9,
+      desc: "German forces envelop Bastogne. The 101st Airborne digs in as the town is encircled and besieged. Peiper’s spearhead stalls short of the Meuse under fuel shortages and Allied resistance.",
+      add: [g_north_p2, g_center_p1, g_south_p1, bastogne_ring, unit_101st, unit_peiper, red_static_bulge],
+      remove: [a_south_p4, a_north_p5, a_south_p6, a_north_p6, hq_patton, restored_marker],
+      onEnter: () => {
+        unit_101st.setLatLng(LOC.Bastogne);
+        unit_101st.setIcon(natoIcon({ side:'allied', type:'inf', label:'101st Airborne (Besieged)', scale:1 }));
+      }
+    },
+    { // 3
+      date: "Dec 25–26, 1944",
+      center: [49.96, 5.78], zoom: 9,
+      desc: "The German advance has culminated. From the south, Patton’s Third Army punches north to relieve Bastogne. Contact is made—supply and evacuation corridors open.",
+      add: [g_north_p2, g_center_p1, g_south_p1, bastogne_ring, a_south_p4, unit_101st, hq_patton, red_static_bulge],
+      remove: [a_north_p5, a_south_p6, a_north_p6, restored_marker],
+      onEnter: () => {}
+    },
+    { // 4
+      date: "Jan 3–8, 1945",
+      center: [50.20, 5.90], zoom: 8,
+      desc: "The U.S. First Army attacks from the north while Patton presses from the south. The ‘bulge’ is squeezed from both sides as German units begin withdrawing.",
+      add: [a_south_p4, a_north_p5, bastogne_ring, unit_101st, hq_patton, red_static_bulge],
+      remove: [g_north_p2, g_center_p1, g_south_p1, restored_marker],
+      onEnter: () => {}
+    },
+    { // 5
+      date: "Jan 9–25, 1945",
+      center: [50.16, 5.85], zoom: 8,
+      desc: "Coordinated Allied pincers compress and erase the salient. The front line is restored as remaining German forces fall back to pre-offensive positions.",
+      add: [a_south_p6, a_north_p6, unit_101st, hq_patton, restored_marker],
+      remove: [bastogne_ring, a_south_p4, a_north_p5, red_static_bulge],
+      onEnter: () => {}
+    }
+  ];
+
+  // Create a lightweight “layer group” we can control per phase
+  const overlayGroup = L.layerGroup().addTo(map);
+
+  function applyPhase(i, fly=true){
+    const p = phases[i];
+    dateLabel.textContent = p.date;
+    phaseDesc.textContent = p.desc;
+    // Swap layers
+    overlayGroup.clearLayers();
+    p.add.forEach(Lyr => {
+      // clone style & fade if vector
+      if (Lyr.setStyle) {
+        const el = Lyr.addTo(overlayGroup);
+        try { el._path && el._path.classList && el._path.classList.add('fade-in'); } catch(e){}
+      } else {
+        Lyr.addTo(overlayGroup);
+      }
+    });
+    // Remove anything explicit
+    p.remove.forEach(Lyr => {
+      try { overlayGroup.removeLayer(Lyr); } catch(e){}
+    });
+    // Map view
+    if (fly) map.flyTo(p.center, p.zoom, { animate:true, duration: 1.3, easeLinearity: 0.2 });
+    // Phase hook
+    if (typeof p.onEnter === 'function') p.onEnter();
+    // Update slider
+    phaseSlider.value = String(i);
+  }
+
+  /***********************
+   * SIMPLE MARKER ANIMATION
+   ***********************/
+  function animateMarkerMove(marker, fromLatLng, toLatLng, durationMs=2000, newLabelText=null){
+    marker.setLatLng(fromLatLng);
+    if (newLabelText){
+      marker.setIcon(natoIcon({ side:'allied', type:'inf', label:newLabelText, scale:1 }));
+    }
+    const steps = Math.max(18, Math.floor(durationMs / 40));
+    let t = 0;
+    const start = performance.now();
+    function step(now){
+      const k = Math.min(1, (now - start)/durationMs);
+      const lat = fromLatLng[0] + (toLatLng[0]-fromLatLng[0]) * easeInOut(k);
+      const lng = fromLatLng[1] + (toLatLng[1]-fromLatLng[1]) * easeInOut(k);
+      marker.setLatLng([lat,lng]);
+      if (k < 1) requestAnimationFrame(step);
+      else marker.setIcon(natoIcon({ side:'allied', type:'inf', label:'101st Airborne (Besieged)', scale:1 }));
+    }
+    requestAnimationFrame(step);
+  }
+  function easeInOut(x){ return x<0.5 ? 2*x*x : 1 - Math.pow(-2*x+2,2)/2; }
+
+  /***********************
+   * CONTROLS
+   ***********************/
+  const playPause = document.getElementById('playPause');
+  const resetBtn  = document.getElementById('resetBtn');
+  const phaseSlider = document.getElementById('phaseSlider');
+
+  let isPlaying = false;
+  let phaseIndex = 0;
+  let timer = null;
+
+  function play(){
+    if (isPlaying) return;
+    isPlaying = true;
+    playPause.textContent = '❚❚ Pause';
+    run();
+  }
+  function pause(){
+    isPlaying = false;
+    playPause.textContent = '▶ Play';
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+  function run(){
+    applyPhase(phaseIndex);
+    const dwell = (phaseIndex === 1) ? 3800 : 2800; // linger slightly longer during “spearhead”
+    timer = setTimeout(() => {
+      if (!isPlaying) return;
+      phaseIndex = (phaseIndex + 1);
+      if (phaseIndex > 5) { pause(); return; }
+      run();
+    }, dwell);
+  }
+
+  playPause.addEventListener('click', () => (isPlaying ? pause() : play()));
+  resetBtn.addEventListener('click', () => {
+    pause();
+    phaseIndex = 0;
+    applyPhase(phaseIndex);
+  });
+  phaseSlider.addEventListener('input', (e) => {
+    pause();
+    phaseIndex = parseInt(e.target.value, 10);
+    applyPhase(phaseIndex);
+  });
+
+  // Kick off at Phase 0
+  applyPhase(0, false);
+});
+</script>
+</body>
+</html>
