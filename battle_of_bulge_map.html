@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battle of the Bulge - Interactive Tactical Map</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: 
+                radial-gradient(circle at 30% 20%, rgba(40, 60, 40, 0.4) 0%, transparent 25%),
+                radial-gradient(circle at 70% 40%, rgba(30, 50, 70, 0.3) 0%, transparent 30%),
+                radial-gradient(circle at 20% 80%, rgba(60, 40, 30, 0.3) 0%, transparent 25%),
+                linear-gradient(135deg, #1a2a1a 0%, #0a1a2a 30%, #2a1a0a 60%, #1a1a2a 100%);
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 25px;
+            left: 25px;
+            width: 400px;
+            background: linear-gradient(145deg, rgba(10, 10, 10, 0.95), rgba(25, 25, 25, 0.9));
+            border: 2px solid rgba(100, 200, 255, 0.4);
+            border-radius: 15px;
+            padding: 25px;
+            z-index: 1000;
+            box-shadow: 
+                0 15px 35px rgba(0,0,0,0.8),
+                inset 0 1px 2px rgba(255,255,255,0.1);
+            backdrop-filter: blur(12px);
+        }
+
+        .info-panel h1 {
+            font-size: 2em;
+            background: linear-gradient(135deg, #ff6b6b, #ff8e53);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 18px;
+            text-align: center;
+            text-shadow: 0 0 20px rgba(255, 107, 107, 0.3);
+            font-weight: 700;
+        }
+
+        .date-display {
+            font-size: 1.4em;
+            color: #4ecdc4;
+            font-weight: bold;
+            margin-bottom: 18px;
+            text-align: center;
+            background: linear-gradient(145deg, rgba(78, 205, 196, 0.2), rgba(78, 205, 196, 0.1));
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(78, 205, 196, 0.3);
+            box-shadow: 0 4px 15px rgba(78, 205, 196, 0.1);
+        }
+
+        .description {
+            font-size: 1em;
+            line-height: 1.6;
+            color: #e8e8e8;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+        }
+
+        .legend-panel {
+            position: absolute;
+            top: 350px;
+            left: 25px;
+            width: 400px;
+            background: linear-gradient(145deg, rgba(10, 10, 10, 0.95), rgba(25, 25, 25, 0.9));
+            border: 2px solid rgba(100, 200, 255, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            z-index: 1000;
+            box-shadow: 
+                0 15px 35px rgba(0,0,0,0.8),
+                inset 0 1px 2px rgba(255,255,255,0.1);
+            backdrop-filter: blur(12px);
+        }
+
+        .legend-title {
+            font-size: 1.3em;
+            color: #4ecdc4;
+            margin-bottom: 18px;
+            text-align: center;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(78, 205, 196, 0.3);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 16px 0;
+            font-size: 1em;
+            color: #f0f0f0;
+        }
+
+        .legend-arrow {
+            width: 50px;
+            height: 25px;
+            margin-right: 18px;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+
+        .german-arrow { 
+            background: linear-gradient(90deg, #cc3333, #ff5555, #ff6666);
+            clip-path: polygon(0% 25%, 70% 25%, 70% 0%, 100% 50%, 70% 100%, 70% 75%, 0% 75%);
+        }
+
+        .allied-arrow { 
+            background: linear-gradient(90deg, #3366cc, #4488ff, #5599ff);
+            clip-path: polygon(0% 25%, 70% 25%, 70% 0%, 100% 50%, 70% 100%, 70% 75%, 0% 75%);
+        }
+
+        .front-line {
+            width: 50px;
+            height: 6px;
+            margin-right: 18px;
+            background: repeating-linear-gradient(90deg, #ffff66, #ffff66 8px, transparent 8px, transparent 16px);
+            border-radius: 3px;
+            box-shadow: 0 0 8px rgba(255, 255, 102, 0.4);
+        }
+
+        .river-line {
+            width: 50px;
+            height: 4px;
+            margin-right: 18px;
+            background: #6496c8;
+            border-radius: 2px;
+            box-shadow: 0 0 6px rgba(100, 150, 200, 0.4);
+        }
+
+        .allied-unit-icon {
+            width: 30px;
+            height: 30px;
+            margin-right: 18px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #4488ff, #3366cc);
+            border: 4px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 900;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            text-shadow: 
+                2px 2px 0 rgba(0,0,0,1),
+                -2px -2px 0 rgba(0,0,0,1),
+                2px -2px 0 rgba(0,0,0,1),
+                -2px 2px 0 rgba(0,0,0,1);
+        }
+
+        .german-unit-icon {
+            width: 30px;
+            height: 30px;
+            margin-right: 18px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #ff4444, #cc2222);
+            border: 4px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 900;
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            text-shadow: 
+                2px 2px 0 rgba(0,0,0,1),
+                -2px -2px 0 rgba(0,0,0,1),
+                2px -2px 0 rgba(0,0,0,1),
+                -2px 2px 0 rgba(0,0,0,1);
+        }
+
+        .controls-panel {
+            position: absolute;
+            bottom: 35px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(145deg, rgba(10, 10, 10, 0.95), rgba(25, 25, 25, 0.9));
+            border: 2px solid rgba(100, 200, 255, 0.4);
+            border-radius: 20px;
+            padding: 30px;
+            z-index: 1000;
+            min-width: 550px;
+            box-shadow: 
+                0 20px 40px rgba(0,0,0,0.8),
+                inset 0 1px 2px rgba(255,255,255,0.1);
+            backdrop-filter: blur(12px);
+        }
+
+        .timeline-slider {
+            width: 100%;
+            height: 12px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, #333, #444);
+            outline: none;
+            margin: 20px 0;
+            cursor: pointer;
+            -webkit-appearance: none;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .timeline-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #4ecdc4, #45b7b8);
+            cursor: pointer;
+            box-shadow: 
+                0 6px 15px rgba(78, 205, 196, 0.4),
+                0 0 20px rgba(78, 205, 196, 0.2);
+            transition: all 0.2s ease;
+        }
+
+        .timeline-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9em;
+            color: #ccc;
+            margin-top: 12px;
+            font-weight: 500;
+        }
+
+        .control-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            background: linear-gradient(145deg, #333, #222, #111);
+            color: white;
+            border: 2px solid #4ecdc4;
+            padding: 15px 30px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        .btn:hover {
+            background: linear-gradient(145deg, #4ecdc4, #45b7b8, #3ca6a8);
+            color: #0a0a0a;
+            transform: translateY(-3px);
+            box-shadow: 
+                0 10px 30px rgba(78, 205, 196, 0.4),
+                0 0 20px rgba(78, 205, 196, 0.2);
+        }
+
+        /* SVG Map Styles */
+        .tactical-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 0 20px rgba(0,0,0,0.8));
+        }
+
+        .german-thrust {
+            fill: url(#germanGradient);
+            stroke: #cc2222;
+            stroke-width: 3;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            filter: drop-shadow(0 4px 8px rgba(255, 68, 68, 0.3));
+        }
+
+        .german-thrust:hover {
+            stroke-width: 4;
+            filter: 
+                drop-shadow(0 6px 15px rgba(255, 68, 68, 0.5))
+                drop-shadow(0 0 20px rgba(255, 68, 68, 0.3));
+        }
+
+        .allied-thrust {
+            fill: url(#alliedGradient);
+            stroke: #2266cc;
+            stroke-width: 3;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            filter: drop-shadow(0 4px 8px rgba(68, 136, 255, 0.3));
+        }
+
+        .allied-thrust:hover {
+            stroke-width: 4;
+            filter: 
+                drop-shadow(0 6px 15px rgba(68, 136, 255, 0.5))
+                drop-shadow(0 0 20px rgba(68, 136, 255, 0.3));
+        }
+
+        .front-line-path {
+            fill: none;
+            stroke: #ffff66;
+            stroke-width: 5;
+            stroke-dasharray: 20, 10;
+            opacity: 0.9;
+            cursor: pointer;
+            filter: drop-shadow(0 0 8px rgba(255, 255, 102, 0.4));
+            animation: dashMove 3s linear infinite;
+        }
+
+        @keyframes dashMove {
+            to { stroke-dashoffset: -30; }
+        }
+
+        .unit-marker {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .unit-marker:hover {
+            transform: scale(1.2);
+        }
+
+        .unit-marker > * {
+            pointer-events: none;
+        }
+
+        .unit-circle {
+            filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
+        }
+
+        .unit-circle.allied {
+            fill: url(#alliedUnitGradient);
+            stroke: white;
+            stroke-width: 4;
+        }
+
+        .unit-circle.german {
+            fill: url(#germanUnitGradient);
+            stroke: white;
+            stroke-width: 4;
+        }
+
+        .unit-text {
+            fill: white;
+            font-family: Arial Black, sans-serif;
+            font-size: 24px;
+            font-weight: 900;
+            text-anchor: middle;
+            dominant-baseline: central;
+            text-shadow: 
+                3px 3px 0 rgba(0,0,0,1),
+                -3px -3px 0 rgba(0,0,0,1),
+                3px -3px 0 rgba(0,0,0,1),
+                -3px 3px 0 rgba(0,0,0,1),
+                0 3px 0 rgba(0,0,0,1),
+                0 -3px 0 rgba(0,0,0,1),
+                3px 0 0 rgba(0,0,0,1),
+                -3px 0 0 rgba(0,0,0,1);
+            pointer-events: none;
+        }
+
+        .tooltip {
+            position: fixed;
+            background: linear-gradient(145deg, rgba(0, 0, 0, 0.95), rgba(20, 20, 20, 0.9));
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid rgba(100, 200, 255, 0.4);
+            font-size: 13px;
+            pointer-events: none;
+            z-index: 10000;
+            max-width: 300px;
+            box-shadow: 
+                0 10px 30px rgba(0,0,0,0.8),
+                0 0 20px rgba(100, 200, 255, 0.2);
+            backdrop-filter: blur(8px);
+            line-height: 1.4;
+            transform: translateZ(0);
+            will-change: transform;
+        }
+
+        .city-label {
+            fill: #ffdd44;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            font-weight: bold;
+            text-anchor: middle;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
+        }
+
+        .river {
+            stroke: rgba(100, 150, 200, 0.7);
+            stroke-width: 4;
+            fill: none;
+            filter: drop-shadow(0 0 8px rgba(100, 150, 200, 0.3));
+        }
+
+        .forest {
+            fill: url(#forestPattern);
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body>
+    <div id="map">
+        <svg class="tactical-svg" viewBox="0 0 1200 800">
+            <defs>
+                <linearGradient id="germanGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:#ff4444;stop-opacity:0.8" />
+                    <stop offset="50%" style="stop-color:#ff6666;stop-opacity:0.7" />
+                    <stop offset="100%" style="stop-color:#cc2222;stop-opacity:0.8" />
+                </linearGradient>
+                <linearGradient id="alliedGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:#4488ff;stop-opacity:0.8" />
+                    <stop offset="50%" style="stop-color:#6699ff;stop-opacity:0.7" />
+                    <stop offset="100%" style="stop-color:#2266cc;stop-opacity:0.8" />
+                </linearGradient>
+                <radialGradient id="alliedUnitGradient" cx="50%" cy="30%">
+                    <stop offset="0%" style="stop-color:#66aaff;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#2266cc;stop-opacity:1" />
+                </radialGradient>
+                <radialGradient id="germanUnitGradient" cx="50%" cy="30%">
+                    <stop offset="0%" style="stop-color:#ff6666;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#cc2222;stop-opacity:1" />
+                </radialGradient>
+                
+                <pattern id="forestPattern" patternUnits="userSpaceOnUse" width="30" height="30">
+                    <rect width="30" height="30" fill="rgba(30, 60, 30, 0.4)"/>
+                    <circle cx="8" cy="8" r="3" fill="rgba(40, 80, 40, 0.6)"/>
+                    <circle cx="22" cy="15" r="4" fill="rgba(35, 70, 35, 0.5)"/>
+                    <circle cx="15" cy="25" r="3" fill="rgba(45, 85, 45, 0.6)"/>
+                </pattern>
+            </defs>
+            
+            <!-- Ardennes Forest (historically accurate positioning) -->
+            <rect x="300" y="200" width="600" height="350" class="forest" rx="20"/>
+            
+            <!-- Rivers (Our River, Sauer River, Meuse River) -->
+            <path d="M100 300 Q300 290 500 300 Q700 310 900 320" class="river"/>
+            <path d="M200 500 Q400 480 600 490 Q800 500 1000 510" class="river"/>
+            <path d="M150 100 Q200 150 250 200" class="river"/>
+            
+            <!-- Key Cities (Historically accurate positions) -->
+            <circle cx="500" cy="400" r="4" fill="#ffdd44"/>
+            <text x="500" y="385" class="city-label">Bastogne</text>
+            
+            <circle cx="650" cy="320" r="3" fill="#ffdd44"/>
+            <text x="650" y="305" class="city-label">St. Vith</text>
+            
+            <circle cx="350" cy="280" r="2" fill="#ffdd44"/>
+            <text x="350" y="265" class="city-label">Malmedy</text>
+            
+            <circle cx="300" cy="500" r="2" fill="#ffdd44"/>
+            <text x="300" y="485" class="city-label">Arlon</text>
+            
+            <circle cx="200" cy="200" r="2" fill="#ffdd44"/>
+            <text x="200" y="185" class="city-label">Spa</text>
+            
+            <circle cx="750" cy="250" r="2" fill="#ffdd44"/>
+            <text x="750" y="235" class="city-label">Vielsalm</text>
+            
+            <!-- Country labels -->
+            <text x="100" y="50" class="city-label" style="font-size:18px;">BELGIUM</text>
+            <text x="1000" y="50" class="city-label" style="font-size:18px;">GERMANY</text>
+            <text x="600" y="780" class="city-label" style="font-size:18px;">LUXEMBOURG</text>
+        </svg>
+    </div>
+    
+    <div class="info-panel">
+        <h1>Battle of the Bulge</h1>
+        <div class="date-display" id="currentDate">December 16, 1944</div>
+        <div class="description" id="currentDescription">
+            Hitler's last major offensive in the west begins at 0530 hours. Three German armies launch Operation Wacht am Rhein through the weakly defended Ardennes, catching Allied forces completely by surprise.
+        </div>
+    </div>
+
+    <div class="legend-panel">
+        <div class="legend-title">Tactical Legend</div>
+        <div class="legend-item">
+            <div class="legend-arrow german-arrow"></div>
+            <span>German Offensive Thrusts</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-arrow allied-arrow"></div>
+            <span>Allied Counter-Attacks</span>
+        </div>
+        <div class="legend-item">
+            <div class="front-line"></div>
+            <span>Front Lines</span>
+        </div>
+        <div class="legend-item">
+            <div class="river-line"></div>
+            <span>Rivers & Terrain</span>
+        </div>
+        <div class="legend-item">
+            <div class="allied-unit-icon">A</div>
+            <span>Allied Units</span>
+        </div>
+        <div class="legend-item">
+            <div class="german-unit-icon">G</div>
+            <span>German Units</span>
+        </div>
+    </div>
+
+    <div class="controls-panel">
+        <input type="range" id="timelineSlider" class="timeline-slider" min="0" max="5" value="0" step="1">
+        <div class="timeline-labels">
+            <span>Dec 16</span>
+            <span>Dec 19</span>
+            <span>Dec 22</span>
+            <span>Dec 26</span>
+            <span>Jan 3</span>
+            <span>Jan 25</span>
+        </div>
+        <div class="control-buttons">
+            <button class="btn" id="playBtn">▶ Play</button>
+            <button class="btn" id="pauseBtn" style="display: none;">⏸ Pause</button>
+            <button class="btn" id="resetBtn">⏮ Reset</button>
+        </div>
+    </div>
+
+    <div id="tooltip" class="tooltip" style="display: none;"></div>
+
+    <script>
+        // Global variables
+        var currentPhase = 0;
+        var isPlaying = false;
+        var playInterval;
+        var svg = document.querySelector('.tactical-svg');
+        var tooltip = document.getElementById('tooltip');
+
+        // Historically accurate battle data with correct positions and timeline
+        var battlePhases = [
+            {
+                date: "December 16, 1944 - 0530 Hours",
+                description: "Hitler's last major offensive in the west begins at 0530 hours. Three German armies launch Operation Wacht am Rhein through the weakly defended Ardennes, catching Allied forces completely by surprise.",
+                elements: [
+                    // Initial German breakthrough - historically accurate positions
+                    {
+                        type: "german",
+                        name: "6th SS Panzer Army - Monschau Sector",
+                        path: "M950 200 L750 220 L730 240 L750 260 L800 280 L850 270 L970 220 L980 210 Z",
+                        tooltip: "6th SS Panzer Army (Dietrich) - Northern attack through Monschau-Malmedy corridor. Includes 1st SS Panzer Corps with Leibstandarte and Hitlerjugend divisions."
+                    },
+                    {
+                        type: "german", 
+                        name: "5th Panzer Army - Schnee Eifel",
+                        path: "M900 320 L650 340 L630 360 L650 380 L700 400 L750 390 L920 340 L930 330 Z",
+                        tooltip: "5th Panzer Army (Manteuffel) - Main effort targeting Bastogne via St. Vith. Includes XLVII Panzer Corps and LVIII Panzer Corps."
+                    },
+                    {
+                        type: "german",
+                        name: "7th Army - Echternach",
+                        path: "M800 480 L550 500 L530 520 L550 540 L600 560 L650 550 L820 500 L830 490 Z",
+                        tooltip: "7th Army (Brandenberger) - Southern flank protection attacking towards Luxembourg. Primarily infantry divisions."
+                    },
+                    // Initial Allied defensive line
+                    {
+                        type: "frontline",
+                        path: "M950 180 L800 200 L650 230 L500 280 L400 350 L350 450 L300 520",
+                        tooltip: "Allied defensive line - VIII Corps (Middleton) holding 80-mile front with only 4 divisions. Considered 'quiet sector.'"
+                    },
+                    // Allied units in correct positions
+                    {
+                        type: "unit",
+                        name: "106th Infantry Division",
+                        x: 650,
+                        y: 320,
+                        side: "allied",
+                        tooltip: "106th Infantry Division - 'Golden Lions' - New division, only 5 days on line. Will be surrounded in Schnee Eifel."
+                    },
+                    {
+                        type: "unit",
+                        name: "28th Infantry Division",
+                        x: 500,
+                        y: 400,
+                        side: "allied",
+                        tooltip: "28th Infantry Division - 'Bloody Bucket' - Veteran unit recovering from Hürtgen Forest. Holds key Bastogne approaches."
+                    },
+                    {
+                        type: "unit",
+                        name: "4th Infantry Division",
+                        x: 400,
+                        y: 480,
+                        side: "allied",
+                        tooltip: "4th Infantry Division - 'Ivy Division' - Also recovering from Hürtgen Forest. Southern sector of VIII Corps front."
+                    },
+                    {
+                        type: "unit",
+                        name: "9th Armored Division",
+                        x: 550,
+                        y: 350,
+                        side: "allied",
+                        tooltip: "9th Armored Division (Combat Command B) - Attached to 106th Infantry. Will fight delaying action at St. Vith."
+                    }
+                ]
+            },
+            {
+                date: "December 19, 1944",
+                description: "German breakthrough achieves dramatic success. Kampfgruppe Peiper penetrates 20 miles west. 106th Infantry Division surrounded in Schnee Eifel. Eisenhower commits strategic reserves.",
+                elements: [
+                    {
+                        type: "german",
+                        name: "Kampfgruppe Peiper - Ligneuville",
+                        path: "M750 240 L350 200 L330 220 L350 240 L390 260 L430 250 L780 220 L790 230 Z",
+                        tooltip: "Kampfgruppe Peiper - SS-Obersturmbannführer Jochen Peiper's spearhead reaches Ligneuville. Massacres at Malmedy and other locations."
+                    },
+                    {
+                        type: "german",
+                        name: "XLVII Panzer Corps - Bastogne Approach",
+                        path: "M800 380 L480 420 L460 440 L480 460 L520 480 L560 470 L820 400 L830 390 Z",
+                        tooltip: "XLVII Panzer Corps - 2nd Panzer and Panzer Lehr divisions racing towards Bastogne and Meuse crossings."
+                    },
+                    {
+                        type: "german",
+                        name: "LVIII Panzer Corps - St. Vith",
+                        path: "M850 340 L620 360 L600 380 L620 400 L660 420 L700 410 L870 360 L880 350 Z",
+                        tooltip: "LVIII Panzer Corps - 116th Panzer and 560th VG divisions attacking St. Vith road junction."
+                    },
+                    {
+                        type: "frontline",
+                        path: "M700 150 L400 180 L300 250 L250 350 L300 480 L400 550",
+                        tooltip: "Disrupted Allied front - Multiple breakthroughs creating 50-mile wide penetration."
+                    },
+                    // Strategic reserves arriving
+                    {
+                        type: "unit",
+                        name: "101st Airborne Division",
+                        x: 450,
+                        y: 300,
+                        side: "allied",
+                        tooltip: "101st Airborne Division - 'Screaming Eagles' - Trucked from Reims to Bastogne. McAuliffe in command."
+                    },
+                    {
+                        type: "unit",
+                        name: "82nd Airborne Division",
+                        x: 350,
+                        y: 200,
+                        side: "allied",
+                        tooltip: "82nd Airborne Division - 'All American' - Deployed to block Peiper's advance towards Werbomont."
+                    },
+                    {
+                        type: "unit",
+                        name: "7th Armored Division",
+                        x: 600,
+                        y: 280,
+                        side: "allied",
+                        tooltip: "7th Armored Division - Rushed south from Ninth Army to reinforce St. Vith. Combat Command B arrives Dec 17."
+                    }
+                ]
+            },
+            {
+                date: "December 22, 1944",
+                description: "Bastogne completely surrounded but holds firm. St. Vith falls after heroic 6-day defense. Peiper's spearhead stalls at Stoumont, only 4 miles from Meuse River. German offensive reaches maximum extent.",
+                elements: [
+                    {
+                        type: "german",
+                        name: "Peiper at Stoumont - Maximum Advance",
+                        path: "M750 240 L300 180 L280 200 L300 220 L340 240 L380 230 L780 220 L790 230 Z",
+                        tooltip: "Kampfgruppe Peiper at La Gleize/Stoumont - Furthest German advance, 4 miles from Meuse. Running critically low on fuel and ammunition."
+                    },
+                    {
+                        type: "german",
+                        name: "2nd Panzer Division - Celles",
+                        path: "M600 350 L250 320 L230 340 L250 360 L290 380 L330 370 L620 370 L630 360 Z",
+                        tooltip: "2nd Panzer Division spearhead reaches Celles, 4 miles from Dinant and Meuse River. Closest German unit to final objectives."
+                    },
+                    {
+                        type: "german",
+                        name: "Bastogne Encirclement Complete",
+                        path: "M550 380 L480 390 L470 410 L480 430 L500 440 L520 430 L530 410 L520 390 Z",
+                        tooltip: "Complete encirclement of Bastogne by Panzer Lehr and 26th VG Division. 101st Airborne and attachments surrounded."
+                    },
+                    {
+                        type: "frontline",
+                        path: "M550 120 L300 150 L200 220 L150 320 L200 450 L350 520 L500 480",
+                        tooltip: "Maximum German penetration - 'The Bulge' reaches 65 miles wide, 45 miles deep. Closest approach to Meuse River."
+                    },
+                    {
+                        type: "unit",
+                        name: "101st Airborne - Bastogne",
+                        x: 500,
+                        y: 400,
+                        side: "allied",
+                        tooltip: "101st Airborne Division - BESIEGED in Bastogne. McAuliffe's famous 'NUTS!' reply to German surrender ultimatum on Dec 22."
+                    },
+                    {
+                        type: "unit",
+                        name: "Kampfgruppe Peiper",
+                        x: 320,
+                        y: 210,
+                        side: "german",
+                        tooltip: "KG Peiper - Stranded at La Gleize without fuel or supplies. Will abandon all heavy equipment and escape on foot Dec 23-24."
+                    },
+                    {
+                        type: "unit",
+                        name: "2nd Panzer Division",
+                        x: 280,
+                        y: 340,
+                        side: "german",
+                        tooltip: "2nd Panzer Division - Spearhead at Celles, closest to Meuse but low on fuel. Will be destroyed by British XXX Corps."
+                    }
+                ]
+            },
+            {
+                date: "December 26, 1944",
+                description: "Patton's Third Army breaks through to Bastogne! 4th Armored Division's spearhead reaches the 101st Airborne perimeter at 1645 hours, ending the siege. German offensive momentum broken.",
+                elements: [
+                    {
+                        type: "german",
+                        name: "German Defensive Line",
+                        path: "M550 120 L300 150 L200 220 L150 320 L250 480 L400 520",
+                        tooltip: "German forces transition to defensive positions. Offensive capability exhausted after 10 days of continuous attack."
+                    },
+                    {
+                        type: "allied",
+                        name: "Patton's Relief Attack - 4th Armored",
+                        path: "M600 650 L480 420 L490 400 L510 420 L520 400 L620 630 L610 640 Z",
+                        tooltip: "4th Armored Division spearhead (37th Tank Battalion) breaks through German lines. First contact with Bastogne garrison at 1645 hours Dec 26."
+                    },
+                    {
+                        type: "allied",
+                        name: "III Corps Northern Attack",
+                        path: "M450 580 L500 450 L510 430 L530 450 L540 430 L470 560 L460 570 Z",
+                        tooltip: "Patton's III Corps - 26th and 80th Infantry Divisions attacking north to widen Bastogne corridor."
+                    },
+                    {
+                        type: "frontline",
+                        path: "M550 120 L300 150 L200 220 L150 320 L280 460 L450 480 L520 450",
+                        tooltip: "Bastogne relief corridor opened - First supplies reach defenders after 7 days of siege. Corridor only 3 miles wide initially."
+                    },
+                    {
+                        type: "unit",
+                        name: "101st Airborne - Bastogne",
+                        x: 500,
+                        y: 400,
+                        side: "allied",
+                        tooltip: "101st Airborne Division - RELIEVED! Historic link-up at 1645 hours. Casualties: 105 officers, 1,536 enlisted men during siege."
+                    },
+                    {
+                        type: "unit",
+                        name: "Patton's Third Army HQ",
+                        x: 450,
+                        y: 600,
+                        side: "allied",
+                        tooltip: "Third Army HQ - Patton's famous 150-mile redeployment in 72 hours. III Corps spearheads relief of Bastogne."
+                    },
+                    {
+                        type: "unit",
+                        name: "4th Armored Division",
+                        x: 480,
+                        y: 430,
+                        side: "allied",
+                        tooltip: "4th Armored Division - Combat Command Reserve makes first contact with Bastogne perimeter. Lieutenant Charles Boggess leads breakthrough."
+                    }
+                ]
+            },
+            {
+                date: "January 3, 1945",
+                description: "Allied counter-offensive begins. Montgomery's First Army attacks from north while Patton continues pushing north from Bastogne. Classic pincer movement to eliminate the bulge begins.",
+                elements: [
+                    {
+                        type: "allied",
+                        name: "First Army Northern Offensive",
+                        path: "M600 150 L450 250 L440 270 L460 290 L500 280 L620 170 L630 160 Z",
+                        tooltip: "First Army (Montgomery/Hodges) - VII Corps and XVIII Airborne Corps begin systematic reduction of northern shoulder."
+                    },
+                    {
+                        type: "allied",
+                        name: "Third Army Continued Advance",
+                        path: "M450 550 L520 400 L530 380 L550 400 L560 380 L470 530 L460 540 Z",
+                        tooltip: "Third Army - III and XII Corps continue northward advance to link up with First Army and close the pocket."
+                    },
+                    {
+                        type: "allied",
+                        name: "British XXX Corps - Celles",
+                        path: "M350 300 L280 330 L270 350 L290 370 L330 360 L370 320 L380 310 Z",
+                        tooltip: "British XXX Corps - Destroys 2nd Panzer Division spearhead at Celles. Prevents German crossing of Meuse River."
+                    },
+                    {
+                        type: "frontline",
+                        path: "M500 160 L400 180 L300 240 L250 320 L320 420 L450 450 L520 420",
+                        tooltip: "Contracting German pocket - Systematic Allied pressure from north and south. German forces begin organized withdrawal."
+                    },
+                    {
+                        type: "unit",
+                        name: "VII Corps",
+                        x: 550,
+                        y: 200,
+                        side: "allied",
+                        tooltip: "VII Corps (Collins) - 2nd and 3rd Armored Divisions lead First Army's southern attack towards Houffalize."
+                    },
+                    {
+                        type: "unit",
+                        name: "XVIII Airborne Corps",
+                        x: 400,
+                        y: 150,
+                        side: "allied",
+                        tooltip: "XVIII Airborne Corps (Ridgway) - 82nd Airborne, 30th Infantry attack to eliminate Peiper pocket and push south."
+                    },
+                    {
+                        type: "unit",
+                        name: "German Withdrawal",
+                        x: 400,
+                        y: 300,
+                        side: "german",
+                        tooltip: "Organized German withdrawal - Model and Manteuffel conduct fighting retreat to avoid complete encirclement of their forces."
+                    }
+                ]
+            },
+            {
+                date: "January 25, 1945",
+                description: "Battle of the Bulge ends. Allied pincer closes at Houffalize. Front line completely restored to December 16th positions. German strategic reserve destroyed, shortening the war by months.",
+                elements: [
+                    {
+                        type: "allied",
+                        name: "Final Allied Convergence - Houffalize",
+                        path: "M550 300 L480 320 L470 340 L490 360 L530 350 L570 320 L580 310 Z",
+                        tooltip: "Historic link-up at Houffalize - First Army's 2nd Armored Division meets Third Army's 11th Armored Division, closing the pocket."
+                    },
+                    {
+                        type: "frontline",
+                        path: "M950 180 L800 200 L650 230 L500 280 L400 350 L350 450 L300 520",
+                        tooltip: "Completely restored front line - Exactly as it was on December 16th. German Ardennes Offensive has completely failed."
+                    },
+                    {
+                        type: "unit",
+                        name: "Houffalize Link-up",
+                        x: 520,
+                        y: 340,
+                        side: "allied",
+                        tooltip: "Historic convergence - First and Third Army units meet, eliminating the last of the German bulge. Battle officially ends."
+                    },
+                    {
+                        type: "unit",
+                        name: "Allied Victory",
+                        x: 650,
+                        y: 320,
+                        side: "allied",
+                        tooltip: "Complete Allied victory - German casualties: 100,000+ killed/wounded/captured. Strategic reserve destroyed. War shortened significantly."
+                    }
+                ]
+            }
+        ];
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            setupControls();
+            updatePhase(0);
+        });
+
+        function setupControls() {
+            var slider = document.getElementById('timelineSlider');
+            var playBtn = document.getElementById('playBtn');
+            var pauseBtn = document.getElementById('pauseBtn');
+            var resetBtn = document.getElementById('resetBtn');
+
+            slider.addEventListener('input', function() {
+                currentPhase = parseInt(this.value);
+                updatePhase(currentPhase);
+            });
+
+            playBtn.addEventListener('click', startAnimation);
+            pauseBtn.addEventListener('click', stopAnimation);
+            resetBtn.addEventListener('click', resetAnimation);
+        }
+
+        function updatePhase(phaseIndex) {
+            if (phaseIndex < 0 || phaseIndex >= battlePhases.length) return;
+            
+            var phase = battlePhases[phaseIndex];
+
+            // Update info panel
+            document.getElementById('currentDate').textContent = phase.date;
+            document.getElementById('currentDescription').textContent = phase.description;
+
+            // Clear existing dynamic elements
+            var existingElements = svg.querySelectorAll('.dynamic-element');
+            existingElements.forEach(function(el) { 
+                el.remove(); 
+            });
+
+            // Add new elements for this phase
+            phase.elements.forEach(function(element) {
+                var svgElement;
+                
+                if (element.type === 'german') {
+                    svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    svgElement.setAttribute('d', element.path);
+                    svgElement.setAttribute('class', 'german-thrust dynamic-element');
+                }
+                else if (element.type === 'allied') {
+                    svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    svgElement.setAttribute('d', element.path);
+                    svgElement.setAttribute('class', 'allied-thrust dynamic-element');
+                }
+                else if (element.type === 'frontline') {
+                    svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    svgElement.setAttribute('d', 'M' + element.path.substring(1));
+                    svgElement.setAttribute('class', 'front-line-path dynamic-element');
+                }
+                else if (element.type === 'unit') {
+                    var group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                    group.setAttribute('class', 'unit-marker dynamic-element');
+                    
+                    var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    circle.setAttribute('cx', element.x);
+                    circle.setAttribute('cy', element.y);
+                    circle.setAttribute('r', 26);
+                    circle.setAttribute('class', 'unit-circle ' + element.side);
+                    circle.style.pointerEvents = 'none';
+                    
+                    var text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    text.setAttribute('x', element.x);
+                    text.setAttribute('y', element.y);
+                    text.setAttribute('class', 'unit-text');
+                    text.textContent = element.side === 'allied' ? 'A' : 'G';
+                    text.style.pointerEvents = 'none';
+                    
+                    group.appendChild(circle);
+                    group.appendChild(text);
+                    svgElement = group;
+                }
+
+                if (svgElement && element.tooltip) {
+                    svgElement.addEventListener('mouseenter', function(e) {
+                        showTooltip(e, element.tooltip);
+                    });
+                    svgElement.addEventListener('mouseleave', function(e) {
+                        setTimeout(function() {
+                            if (!svgElement.matches(':hover')) {
+                                hideTooltip();
+                            }
+                        }, 50);
+                    });
+                    
+                    svg.appendChild(svgElement);
+                }
+            });
+
+            // Update slider position
+            document.getElementById('timelineSlider').value = phaseIndex;
+        }
+
+        function showTooltip(event, text) {
+            tooltip.textContent = text;
+            tooltip.style.display = 'block';
+            updateTooltipPosition(event);
+        }
+
+        function updateTooltipPosition(event) {
+            var x = event.clientX + 20;
+            var y = event.clientY - 20;
+            
+            var tooltipRect = tooltip.getBoundingClientRect();
+            var windowWidth = window.innerWidth;
+            var windowHeight = window.innerHeight;
+            
+            if (x + tooltipRect.width > windowWidth - 20) {
+                x = event.clientX - tooltipRect.width - 20;
+            }
+            if (y < 20) {
+                y = event.clientY + 30;
+            }
+            if (y + tooltipRect.height > windowHeight - 20) {
+                y = event.clientY - tooltipRect.height - 30;
+            }
+            
+            tooltip.style.left = x + 'px';
+            tooltip.style.top = y + 'px';
+        }
+
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+
+        function startAnimation() {
+            isPlaying = true;
+            document.getElementById('playBtn').style.display = 'none';
+            document.getElementById('pauseBtn').style.display = 'inline-block';
+            
+            playInterval = setInterval(function() {
+                if (currentPhase < battlePhases.length - 1) {
+                    currentPhase++;
+                    updatePhase(currentPhase);
+                } else {
+                    stopAnimation();
+                }
+            }, 5000); // 5 seconds per phase for detailed viewing
+        }
+
+        function stopAnimation() {
+            isPlaying = false;
+            if (playInterval) {
+                clearInterval(playInterval);
+                playInterval = null;
+            }
+            document.getElementById('playBtn').style.display = 'inline-block';
+            document.getElementById('pauseBtn').style.display = 'none';
+        }
+
+        function resetAnimation() {
+            stopAnimation();
+            currentPhase = 0;
+            updatePhase(currentPhase);
+        }
+    </script>
+</body>
+</html>
